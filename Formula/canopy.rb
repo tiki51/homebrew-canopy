@@ -10,6 +10,8 @@ class Canopy < Formula
 
   depends_on arch: :arm64
   depends_on :macos
+  # Erlang's crypto NIF links Homebrew's libcrypto.
+  depends_on "openssl@3"
 
   def install
     libexec.install Dir["*"]
