@@ -4,8 +4,8 @@ require "socket"
 class Canopy < Formula
   desc "Local-first workspace where AI coding agents work as a team"
   homepage "https://github.com/tiki51/canopy"
-  url "https://github.com/tiki51/canopy/releases/download/v0.1.0-beta.13/canopy-0.1.0-beta.13-aarch64-apple-darwin.tar.gz"
-  sha256 "6ff5c5bfc36306a553c3f3bec3c627d3c718376f828024504c243ea886326ca4"
+  url "https://github.com/tiki51/canopy/releases/download/v0.1.0-beta.14/canopy-0.1.0-beta.14-aarch64-apple-darwin.tar.gz"
+  sha256 "42190d0b52b2e351f800f90558941bd11718be71af6e19eb26c9347095fe8d98"
   license "MIT"
 
   depends_on arch: :arm64
@@ -49,8 +49,6 @@ class Canopy < Formula
       seed() {
         (
           unset PHX_SERVER
-          RELEASE_NODE="canopy_seed_$$@localhost"
-          export RELEASE_NODE
           exec "#{libexec}/bin/canopy" eval 'Code.ensure_loaded!(Canopy.Release); if function_exported?(Canopy.Release, :seed, 0), do: Canopy.Release.seed(), else: (Application.ensure_all_started(:canopy); Code.eval_file(Application.app_dir(:canopy, "priv/repo/seeds.exs")))'
         )
       }
@@ -101,6 +99,8 @@ class Canopy < Formula
   end
 
   def caveats
+    epmd = Dir[opt_libexec/"erts-*/bin/epmd"].first || "epmd"
+
     <<~EOS
       Canopy is currently an Apple Silicon beta.
 
@@ -121,6 +121,12 @@ class Canopy < Formula
         ~/Library/Application Support/Canopy
 
       Claude Code, OpenCode and Codex are optional, independently installed engines.
+
+      Releases before 0.1.0-beta.14 started an Erlang port mapper (epmd) that
+      listens on port 4369 on every network interface and outlives upgrades.
+      After restarting the service, stop it (it refuses while nodes are
+      registered) or reboot:
+        #{epmd} -kill
     EOS
   end
 
@@ -140,8 +146,6 @@ class Canopy < Formula
     ENV["CANOPY_STATE_DIR"] = (testpath/"state").to_s
     ENV["PORT"] = port.to_s
     ENV["CANOPY_URL"] = "http://127.0.0.1:#{port}"
-    # Avoid clashing with the node name of a running `brew services` instance.
-    ENV["RELEASE_NODE"] = "canopy_test_#{port}@localhost"
 
     log = testpath/"canopy.log"
     pid = spawn bin/"canopy", "start", out: log.to_s, err: [:child, :out]
